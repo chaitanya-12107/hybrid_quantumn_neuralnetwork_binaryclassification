@@ -1,5 +1,3 @@
-"""Models from the attached paper: PaperHQNN and Classical MLP control baselines."""
-
 from __future__ import annotations
 
 import torch
@@ -15,12 +13,6 @@ def _xavier_init(module: nn.Module) -> None:
 
 
 class PaperHQNN(nn.Module):
-    """Exact paper architecture (Section III-D & III-E):
-        PCA(64) -> Linear(64,128)->ReLU -> Linear(128,64)->ReLU -> Linear(64,8)
-                -> PaperPQC(8 qubits, 6 layers, data re-upload, circular CNOTs, RX/RY/RZ)
-                -> Linear(8, 2) logits
-    No dropout is used in the classical encoder (per Section III-D).
-    """
 
     def __init__(
         self,
@@ -49,7 +41,6 @@ class PaperHQNN(nn.Module):
 
 
 class PaperClassicalMLP(nn.Module):
-    """Classical control with the exact same encoder (64->128->64->8) + hidden(16)->2."""
 
     def __init__(self, in_features: int = 64) -> None:
         super().__init__()
@@ -70,7 +61,6 @@ class PaperClassicalMLP(nn.Module):
 
 
 class SmallClassicalMLP(nn.Module):
-    """Exact Table IX MLP head baseline: PCA(8) -> hidden(16, ReLU) -> 2 (210 params)."""
 
     def __init__(self, in_features: int = 8) -> None:
         super().__init__()

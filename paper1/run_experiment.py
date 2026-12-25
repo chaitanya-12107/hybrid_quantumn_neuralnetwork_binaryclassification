@@ -1,18 +1,3 @@
-"""Paper implementation: two-stage noise-aware fine-tuning (PCA-64 + 8q/6L circular-CNOT PQC).
-
-Evaluates:
-  1. Stage 1 HQNN (ideal noiseless statevector, 12 epochs, lr=1e-3, B=64)
-  2. Stage 2 HQNN (noise-aware fine-tuning: 4 epochs, lr=5e-4, depolarizing p=0.01,
-     30% FGSM eps=0.04 adversarial augmentation per batch)
-  3. Classical MLP baseline (same 64->128->64->8 encoder + 16-unit hidden layer)
-  4. Small Classical MLP baseline (Table IX style: PCA(8) -> 16 -> 2)
-
-Metrics on FULL official 2,115 MNIST 0/1 test set:
-  - Clean Accuracy, ROC-AUC, Precision, Recall, F1, Confusion Matrix
-  - PCA-space FGSM (eps = 0.00, 0.02, 0.04, 0.06, 0.08) and PGD-7 (eps = 0.08, alpha = 0.02)
-  - Pixel-space [0, 1] FGSM (eps = 0.02, 0.04, 0.06, 0.08, 0.20) and PGD-7 (eps = 0.08, 0.20)
-"""
-
 from __future__ import annotations
 
 import json
@@ -106,7 +91,6 @@ def eval_pca_attacks(model: nn.Module, x_test: torch.Tensor, y_test: torch.Tenso
                 ok += int(model(xa, n_trajectories=n_traj).argmax(dim=-1).eq(yb).sum().item())
         out["fgsm"][str(eps)] = ok / len(x_test) * 100.0
 
-    # PGD-7 at eps=0.08, alpha=0.02 (and also eps=0.08, alpha=0.01)
     for label, eps, alpha in [("eps0.08_a0.02", 0.08, 0.02), ("eps0.08_a0.01", 0.08, 0.01)]:
         ok = 0
         for i in range(0, len(x_test), batch_size):
@@ -119,13 +103,12 @@ def eval_pca_attacks(model: nn.Module, x_test: torch.Tensor, y_test: torch.Tenso
 
 
 class PixelToPCAModel(nn.Module):
-    """Wraps a PCA-space model so pixel-space [0, 1] attacks differentiate end-to-end."""
 
     def __init__(self, base: nn.Module, pca_mean: torch.Tensor, pca_components: torch.Tensor) -> None:
         super().__init__()
         self.base = base
         self.register_buffer("pca_mean", pca_mean)
-        self.register_buffer("pca_components", pca_components)  # (k, 784)
+        self.register_buffer("pca_components", pca_components)
 
     def forward(self, x_img: torch.Tensor, n_trajectories: int = 1) -> torch.Tensor:
         flat = x_img.view(x_img.size(0), -1)
@@ -157,7 +140,6 @@ def eval_pixel_attacks(base_model: nn.Module, x_img: torch.Tensor, y: torch.Tens
 
 
 def save_plots(results: dict, stage1_hist: list[dict], stage2_hist: list[dict], out_dir: Path) -> None:
-    # 1) Training curves
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4))
     all_hist = stage1_hist + stage2_hist
     ep = range(1, len(all_hist) + 1)
@@ -181,7 +163,6 @@ def save_plots(results: dict, stage1_hist: list[dict], stage2_hist: list[dict], 
     fig.savefig(out_dir / "training_curves.png", dpi=150)
     plt.close(fig)
 
-    # 2) Robustness curves (Pixel-space FGSM — where attacks actually move accuracy!)
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.3))
     names = [
         ("stage1_ideal", "HQNN Stage 1 (ideal)"),
@@ -199,7 +180,6 @@ def save_plots(results: dict, stage1_hist: list[dict], stage2_hist: list[dict], 
     axes[0].legend(fontsize=8)
     axes[0].grid(alpha=0.3)
 
-    # Bar chart: Pixel-space PGD-7
     labels_short = ["Stage 1\n(ideal)", "Stage 2\n(noise-aware)", "Classical\n(matched)", "Classical\n(small)"]
     x = np.arange(len(names))
     w = 0.25
@@ -233,9 +213,6 @@ def main() -> None:
     train_loader = DataLoader(TensorDataset(x_tr, y_tr), batch_size=64, shuffle=True)
     loss_fn = nn.CrossEntropyLoss()
 
-    # ================================================================
-    # STAGE 1: Ideal noiseless training (12 epochs, lr=1e-3, B=64)
-    # ================================================================
     print("\n================ STAGE 1: Ideal HQNN (8q/6L, p=0.0) ================")
     hqnn = PaperHQNN(in_features=64, n_qubits=8, n_layers=6, depolarizing_p=0.0)
     n_qparams = sum(p.numel() for p in hqnn.quantum.parameters())
@@ -266,10 +243,6 @@ def main() -> None:
     s1_pca_atk = eval_pca_attacks(hqnn, x_te, y_te, eps_list=[0.0, 0.02, 0.04, 0.06, 0.08], clip_bounds=None)
     s1_pix_atk = eval_pixel_attacks(hqnn, x_te_img, y_te, pca_mean, pca_comp)
 
-    # ================================================================
-    # STAGE 2: Noise-aware fine-tuning (4 epochs, lr=5e-4, p=0.01,
-    #          30% FGSM eps=0.04 adversarial examples per batch)
-    # ================================================================
     print("\n================ STAGE 2: Noise-Aware Fine-Tuning (p=0.01) ================")
     hqnn_ft = PaperHQNN(in_features=64, n_qubits=8, n_layers=6, depolarizing_p=0.01)
     hqnn_ft.load_state_dict(torch.load("checkpoints/stage1_ideal.pt", weights_only=True))
@@ -298,14 +271,10 @@ def main() -> None:
     torch.save(hqnn_ft.state_dict(), "checkpoints/stage2_noise_aware.pt")
     print(f"Stage 2 time: {s2_sec:.1f}s")
 
-    # Evaluate Stage 2 using 5 quantum trajectories (low-variance unbiased mixed-state mean)
     s2_clean = evaluate_clean(hqnn_ft, x_te, y_te, n_traj=5)
     s2_pca_atk = eval_pca_attacks(hqnn_ft, x_te, y_te, eps_list=[0.0, 0.02, 0.04, 0.06, 0.08], clip_bounds=None, n_traj=3)
     s2_pix_atk = eval_pixel_attacks(hqnn_ft, x_te_img, y_te, pca_mean, pca_comp, n_traj=3)
 
-    # ================================================================
-    # CLASSICAL BASELINE 1: Matched encoder (64->128->64->8->16->2)
-    # ================================================================
     print("\n================ Classical MLP (matched encoder) ================")
     set_seed(42)
     mlp_m = PaperClassicalMLP(in_features=64)
@@ -321,9 +290,6 @@ def main() -> None:
     cm_pix_atk = eval_pixel_attacks(mlp_m, x_te_img, y_te, pca_mean, pca_comp)
     print(f"Matched MLP clean: {cm_clean['acc']:.2f}% | AUC: {cm_clean['auc']:.4f} | params: {sum(p.numel() for p in mlp_m.parameters()):,}")
 
-    # ================================================================
-    # CLASSICAL BASELINE 2: Small Table IX MLP (PCA(8)->16->2)
-    # ================================================================
     print("\n================ Classical Small MLP (PCA8->16->2) ================")
     set_seed(42)
     mlp_s = SmallClassicalMLP(in_features=8)

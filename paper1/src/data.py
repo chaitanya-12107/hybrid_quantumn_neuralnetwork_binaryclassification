@@ -1,5 +1,3 @@
-"""Official MNIST 0/1 loading, PCA-64 compression, and optional paper augmentations."""
-
 from __future__ import annotations
 
 import numpy as np
@@ -9,16 +7,15 @@ from torchvision import datasets, transforms
 
 
 def load_mnist01_pca(data_dir: str = "data/mnist", n_components: int = 64):
-    """Load official MNIST 0/1 (12,665 train / 2,115 test), normalize [0,1], fit PCA on train only."""
     raw_train = datasets.MNIST(root=data_dir, train=True, download=False)
     raw_test = datasets.MNIST(root=data_dir, train=False, download=False)
 
     tr_mask = (raw_train.targets == 0) | (raw_train.targets == 1)
     te_mask = (raw_test.targets == 0) | (raw_test.targets == 1)
 
-    x_train_img = raw_train.data[tr_mask].float() / 255.0  # (12665, 28, 28)
+    x_train_img = raw_train.data[tr_mask].float() / 255.0
     y_train = raw_train.targets[tr_mask].long()
-    x_test_img = raw_test.data[te_mask].float() / 255.0    # (2115, 28, 28)
+    x_test_img = raw_test.data[te_mask].float() / 255.0
     y_test = raw_test.targets[te_mask].long()
 
     x_train_flat = x_train_img.view(len(x_train_img), -1).numpy()
@@ -46,14 +43,13 @@ def load_mnist01_pca(data_dir: str = "data/mnist", n_components: int = 64):
         "y_test": y_test,
         "x_train_pca": torch.from_numpy(x_train_pca),
         "x_test_pca": torch.from_numpy(x_test_pca),
-        "pca_mean": torch.from_numpy(pca.mean_.astype(np.float32)),        # (784,)
-        "pca_components": torch.from_numpy(pca.components_.astype(np.float32)),  # (64, 784)
+        "pca_mean": torch.from_numpy(pca.mean_.astype(np.float32)),
+        "pca_components": torch.from_numpy(pca.components_.astype(np.float32)),
         "var_retained": var_retained,
     }
 
 
 def make_paper_augment():
-    """Paper Section IV-A3 augmentations (before PCA projection)."""
     return transforms.Compose(
         [
             transforms.RandomAffine(degrees=12, translate=(0.1, 0.1), scale=(0.9, 1.1)),

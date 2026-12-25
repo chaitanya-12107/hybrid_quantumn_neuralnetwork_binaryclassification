@@ -1,18 +1,3 @@
-"""Controlled 2x2 four-method ablation for Paper 1 (hqnn_paper_naft).
-
-Matches Paper 2 (/Users/chaitanya/noise_layers) training & attack protocol exactly,
-using Paper 1's architecture (RY(z) -> circular CNOT -> RX*RY*RZ -> [Depolarizing p=0.01]):
-
-  P1-A : depolarizing_p=0.00, adv_train=False  (Clean noiseless baseline)
-  P1-N : depolarizing_p=0.01, adv_train=False  (Depolarizing noise only)
-  P1-C : depolarizing_p=0.00, adv_train=True   (PGD adv training gamma=0.5 only)
-  P1-B : depolarizing_p=0.01, adv_train=True   (Combined depolarizing noise + PGD gamma=0.5)
-
-Evaluation in [0, 1] pixel space across eps in {0.08, 0.20, 0.30}:
-  - Clean, FGSM, PGD-10 on all 2,115 official MNIST 0/1 test images
-  - EOT-PGD (10 steps, 6 draws) and SPSA (20 steps, 16 samples) on exact same 500 balanced subset
-"""
-
 from __future__ import annotations
 
 import json
@@ -33,7 +18,6 @@ from torch.utils.data import DataLoader, TensorDataset
 from src.data import load_mnist01_pca
 from src.model import PaperHQNN
 
-# Training hyperparameters (matched verbatim to Paper 2)
 EPOCHS = 8
 BATCH_SIZE = 64
 LR = 1e-3
@@ -45,7 +29,6 @@ TRAIN_PGD_STEPS = 5
 TRAIN_PGD_ALPHA = 0.06
 SEED = 42
 
-# Evaluation hyperparameters (matched verbatim to Paper 2)
 EVAL_EPS_LIST = [0.08, 0.20, 0.30]
 EVAL_PGD_STEPS = 10
 EOT_SAMPLES = 6
@@ -72,7 +55,6 @@ def balanced_subset_indices(y: torch.Tensor, n: int, seed: int = 123) -> torch.T
 
 
 class PixelWrapper(nn.Module):
-    """Differentiable [0, 1] pixel (B, 784) -> PCA(64) -> PaperHQNN wrapper."""
 
     def __init__(self, base: PaperHQNN, pca_mean: torch.Tensor, pca_comp: torch.Tensor, eval_traj: int = 1) -> None:
         super().__init__()
@@ -203,7 +185,6 @@ def eval_attack(model: PixelWrapper, x: torch.Tensor, y: torch.Tensor, attack: s
 
 
 def save_plots(p1_results: dict, p2_results: dict | None, out_dir: Path) -> None:
-    # 1) Paper 1 2x2 ablation at eps=0.20
     models = ["P1-A", "P1-N", "P1-C", "P1-B"]
     labels = {
         "P1-A": "P1-A (p=0, clean)",
@@ -238,7 +219,6 @@ def save_plots(p1_results: dict, p2_results: dict | None, out_dir: Path) -> None
     fig.savefig(out_dir / "p1_ablation_eps020.png", dpi=150)
     plt.close(fig)
 
-    # 2) All 8 models head-to-head at ε=0.30 (EOT-PGD & PGD-10 & FGSM)
     if p2_results:
         all_names = ["P1-A", "P1-N", "P1-C", "P1-B", "Q-A", "Q-N", "Q-C", "Q-B"]
         combined = {**p1_results, **p2_results}

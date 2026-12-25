@@ -1,19 +1,3 @@
-"""Multi-dataset benchmark for Paper 1 (hq/paper1): P1-A, P1-C, P1-B, and fair C-adv.
-
-Datasets tested (official train/test splits, train-only PCA-64):
-  1. MNIST 3 vs 6              (classic pair from Lu et al., Phys. Rev. Research 2020)
-  2. MNIST 4 vs 9              (classic hard handwritten digit pair)
-  3. Fashion-MNIST 0 vs 1      (T-shirt/top vs Trouser)
-  4. Fashion-MNIST 0 vs 6      (T-shirt/top vs Shirt — famously hard)
-  (Plus MNIST 0 vs 1 reused from outputs/ablation_4models/results.json + C-adv trained fresh!)
-
-All attacks operate end-to-end in [0, 1] pixel space:
-  - Clean (Acc, AUC, F1)
-  - FGSM    at eps in {0.08, 0.20, 0.30}
-  - PGD-10  at eps in {0.08, 0.20, 0.30}
-  - EOT-PGD at eps in {0.08, 0.20, 0.30} (10 steps, 6 stochastic draws)
-"""
-
 from __future__ import annotations
 
 import json
@@ -67,7 +51,6 @@ def _xavier(m: nn.Module) -> None:
 
 
 class ClassicalMLP(nn.Module):
-    """Parameter-matched classical baseline (17,274 params) for fair C-adv control."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -217,7 +200,6 @@ def save_chart(all_results: dict, out_path: Path) -> None:
     w = 0.19
     pretty = [k.replace("_", " ").replace("fmnist", "Fashion").replace("mnist", "MNIST") for k in ds_keys]
 
-    # Left: Clean accuracy
     for i, (m, lab) in enumerate(zip(models, labels)):
         vals = [all_results[d]["models"][m]["clean"]["acc"] for d in ds_keys]
         bars = axes[0].bar(x + (i - 1.5) * w, vals, w, label=lab)
@@ -231,7 +213,6 @@ def save_chart(all_results: dict, out_path: Path) -> None:
     axes[0].grid(axis="y", alpha=0.3)
     axes[0].legend(fontsize=7.5, loc="lower left")
 
-    # Right: EOT-PGD at eps=0.20
     for i, (m, lab) in enumerate(zip(models, labels)):
         vals = [all_results[d]["models"][m]["attacks"]["eot_pgd"]["0.2"] for d in ds_keys]
         bars = axes[1].bar(x + (i - 1.5) * w, vals, w, label=lab)

@@ -1,13 +1,3 @@
-"""Adaptive attack evaluation (PGD-10, EOT-PGD, SPSA) for Paper 1 (hqnn_paper_naft).
-
-Uses the exact same [0, 1] pixel-space settings and balanced 500-image subset as
-Paper 2 (/Users/chaitanya/noise_layers) for a strictly apples-to-apples comparison:
-  - eps in {0.08, 0.20, 0.30}
-  - PGD-10  (random start, alpha = eps/4, 10 steps) on all 2,115 test images
-  - EOT-PGD (random start, alpha = eps/4, 10 steps, 6 EOT draws) on 500 balanced test images
-  - SPSA    (20 steps, 16 Rademacher samples, delta = 0.05) on 500 balanced test images
-"""
-
 from __future__ import annotations
 
 import json
@@ -32,7 +22,6 @@ STAGE2_EVAL_TRAJ = 5
 
 
 class PixelWrapper(nn.Module):
-    """Differentiable [0, 1] pixel -> PCA(64) -> PaperHQNN wrapper."""
 
     def __init__(self, base: PaperHQNN, pca_mean: torch.Tensor, pca_comp: torch.Tensor, eval_traj: int = 1) -> None:
         super().__init__()
